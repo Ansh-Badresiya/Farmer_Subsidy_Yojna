@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from uuid import UUID
 from fastapi import HTTPException
@@ -32,12 +33,22 @@ class FarmerService:
         return self.farmer_repo.get_by_user_id(user_id)
 
     def create_or_update_profile(self, user_id: UUID, profile_data: FarmerBase) -> Farmer:
+        
         existing = self.farmer_repo.get_by_user_id(user_id)
-        if existing:
-            return self.farmer_repo.update(existing, profile_data.model_dump())
-        else:
-            create_data = FarmerCreate(**profile_data.model_dump(), user_id=user_id)
-            return self.farmer_repo.create(create_data)
+        try:
+            if existing:
+                return self.farmer_repo.update(existing, profile_data.model_dump())
+            else:
+                create_data = FarmerCreate(**profile_data.model_dump(), user_id=user_id)
+                return self.farmer_repo.create(create_data)
+        except IntegrityError as e:
+            self.db.rollback()
+            error_msg = str(e.orig) if hasattr(e, 'orig') else str(e)
+            if "aadhar_number" in error_msg:
+                raise HTTPException(status_code=400, detail="A farmer profile with this Aadhar number already exists.")
+            elif "pan_number" in error_msg:
+                raise HTTPException(status_code=400, detail="A farmer profile with this PAN number already exists.")
+            raise HTTPException(status_code=400, detail="A unique constraint was violated. Please check your data.")
 
     def get_farm(self, farmer_id: UUID) -> Optional[Farm]:
         return self.farm_repo.get_by_farmer_id(farmer_id)

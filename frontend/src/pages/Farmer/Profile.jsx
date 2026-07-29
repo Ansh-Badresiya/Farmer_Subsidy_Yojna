@@ -80,7 +80,7 @@ export const Profile = () => {
   const [success, setSuccess] = useState('');
   const [exists, setExists] = useState(false);
   
-  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm({
+  const { register, handleSubmit, reset, watch, setValue, setError: setFieldError, formState: { errors } } = useForm({
     defaultValues: {
       full_name: user?.full_name || '',
       email: user?.email || ''
@@ -135,12 +135,27 @@ export const Profile = () => {
     setSuccess('');
     try {
       const { full_name, email, ...submitData } = data;
+      
+      // Convert empty strings and NaNs to null for backend validation
+      Object.keys(submitData).forEach(key => {
+        if (submitData[key] === "" || (typeof submitData[key] === 'number' && isNaN(submitData[key]))) {
+          submitData[key] = null;
+        }
+      });
+
       await farmerService.updateProfile(submitData);
       setSuccess('Profile saved successfully!');
       setExists(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to save profile.');
+      const detail = err.response?.data?.detail;
+      if (detail && typeof detail === 'string' && detail.includes('Aadhar number')) {
+        setFieldError('aadhar_number', { type: 'server', message: detail });
+      } else if (detail && typeof detail === 'string' && detail.includes('PAN number')) {
+        setFieldError('pan_number', { type: 'server', message: detail });
+      } else {
+        setError(detail || 'Failed to save profile.');
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);
@@ -177,18 +192,18 @@ export const Profile = () => {
 
       <form onSubmit={handleSubmit(onSubmit)}>
         {/* Section 1: Personal Details */}
-        <SectionPanel number="1" icon="👤" title="Personal Details" desc="Your identity and contact information">
+        <SectionPanel number="1" title="Personal Details" desc="Your identity and contact information">
           <FieldRow cols={2}>
-            <Field label="Full Name" error={errors.full_name?.message}>
-              <input type="text" {...register('full_name')} disabled className="gov-input" />
+            <Field label="Full Name" required error={errors.full_name?.message}>
+              <input type="text" {...register('full_name', { required: 'Full Name is required' })} disabled className="gov-input" />
               <p style={{ margin: '3px 0 0', fontSize: '11px', color: 'var(--gov-text-muted)' }}>Synced from your account</p>
             </Field>
-            <Field label="Father's Name">
+            <Field label="Father's Name" error={errors.father_name?.message} >
               <input type="text" {...register('father_name')} className="gov-input" placeholder="Father's full name" />
             </Field>
           </FieldRow>
           <FieldRow cols={2}>
-            <Field label="Gender">
+            <Field label="Gender" error={errors.gender?.message}>
               <select {...register('gender')} className="gov-input">
                 <option value="">-- Select Gender --</option>
                 <option value="Male">Male</option>
@@ -196,7 +211,7 @@ export const Profile = () => {
                 <option value="Other">Other</option>
               </select>
             </Field>
-            <Field label="Category">
+            <Field label="Category" error={errors.category?.message}>
               <select {...register('category')} className="gov-input">
                 <option value="">-- Select Category --</option>
                 <option value="General">General</option>
@@ -207,21 +222,21 @@ export const Profile = () => {
             </Field>
           </FieldRow>
           <FieldRow cols={3}>
-            <Field label="Date of Birth">
+            <Field label="Date of Birth" error={errors.date_of_birth?.message}>
               <input type="date" {...register('date_of_birth')} className="gov-input" />
             </Field>
-            <Field label="Age (Auto-calculated)">
+            <Field label="Age (Auto-calculated)" >
               <input type="number" {...register('age')} readOnly className="gov-input" style={{ background: '#F8F8F8' }} />
             </Field>
-            <Field label="Email Address">
-              <input type="email" {...register('email')} disabled className="gov-input" />
+            <Field label="Email Address" required error={errors.email?.message}>
+              <input type="email" {...register('email', { required: 'Email is required' })} disabled className="gov-input" />
             </Field>
           </FieldRow>
           <FieldRow cols={2}>
-            <Field label="Phone Number" required error={errors.phone_number?.message}>
+            <Field label="Phone Number" error={errors.phone_number?.message}>
               <input
                 type="text"
-                {...register('phone_number', { required: 'Phone is required' })}
+                {...register('phone_number')}
                 className="gov-input"
                 placeholder="+91 XXXXXXXXXX"
               />

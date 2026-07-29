@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   LayoutDashboard, FileText, Users, Shield,
-  Map, Leaf, UserCircle, ClipboardList, Settings, Brain
+  Map, Leaf, UserCircle, ClipboardList, Settings, Wheat, CircleUserRound,LandPlot, HandCoins
 } from 'lucide-react';
 
 export const Sidebar = () => {
@@ -15,12 +15,12 @@ export const Sidebar = () => {
 
   const links = {
     farmer: [
-      { to: '/farmer/dashboard',            label: 'Dashboard',           icon: LayoutDashboard },
-      { to: '/farmer/profile',              label: 'My Profile',          icon: UserCircle },
-      { to: '/farmer/farm',                 label: 'Farm Details',        icon: Map },
-      { to: '/farmer/subsidies',            label: 'Eligible Subsidies',  icon: Shield },
-      { to: '/farmer/applications',         label: 'My Applications',     icon: FileText },
-      { to: '/farmer/smart-recommendation', label: 'Smart Crop AI',       icon: Brain },
+      { to: '/farmer/dashboard',            label: 'Dashboard',            icon: LayoutDashboard },
+      { to: '/farmer/profile',              label: 'My Profile',           icon: CircleUserRound },
+      { to: '/farmer/farm',                 label: 'Farm Details',         icon: LandPlot },
+      { to: '/farmer/subsidies',            label: 'Eligible Subsidies',   icon: HandCoins },
+      { to: '/farmer/applications',         label: 'My Applications',      icon: ClipboardList },
+      { to: '/farmer/smart-recommendation', label: 'Predict Crop & Yield', icon: Wheat },
     ],
     officer: [
       { to: '/officer/dashboard', label: 'Overview',          icon: LayoutDashboard },

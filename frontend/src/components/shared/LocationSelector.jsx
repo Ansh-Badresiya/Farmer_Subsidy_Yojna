@@ -11,25 +11,13 @@ export const LocationSelector = ({
 }) => {
   const loc = useLocation(value.state, value.district, value.village);
 
-  // Sync upstream when internal state changes
+  // Sync internal state ONLY when upstream value changes externally
   useEffect(() => {
-    if (value.state !== loc.selectedState || 
-        value.district !== loc.selectedDistrict || 
-        (showVillage && value.village !== loc.selectedVillage)) {
-      onChange({
-        state: loc.selectedState,
-        district: loc.selectedDistrict,
-        village: loc.selectedVillage
-      });
-    }
-  }, [loc.selectedState, loc.selectedDistrict, loc.selectedVillage, onChange, value.state, value.district, value.village, showVillage]);
-
-  // Sync internal state when upstream value changes externally
-  useEffect(() => {
-    if (value.state && value.state !== loc.selectedState) loc.setSelectedState(value.state);
-    if (value.district && value.district !== loc.selectedDistrict) loc.setSelectedDistrict(value.district);
-    if (showVillage && value.village && value.village !== loc.selectedVillage) loc.setSelectedVillage(value.village);
-  }, [value, loc.selectedState, loc.selectedDistrict, loc.selectedVillage, loc, showVillage]);
+    if (value.state !== undefined && value.state !== loc.selectedState) loc.setSelectedState(value.state);
+    if (value.district !== undefined && value.district !== loc.selectedDistrict) loc.setSelectedDistrict(value.district);
+    if (showVillage && value.village !== undefined && value.village !== loc.selectedVillage) loc.setSelectedVillage(value.village);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value.state, value.district, value.village]);
 
   return (
     <>
@@ -39,7 +27,13 @@ export const LocationSelector = ({
         </label>
         <select
           value={loc.selectedState}
-          onChange={(e) => loc.handleStateChange(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            loc.handleStateChange(val);
+            if (onChange) {
+              onChange({ state: val, district: '', village: '' });
+            }
+          }}
           disabled={disabled || loc.loading}
           className="gov-input"
           required={required}
@@ -58,7 +52,13 @@ export const LocationSelector = ({
         </label>
         <select
           value={loc.selectedDistrict}
-          onChange={(e) => loc.handleDistrictChange(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            loc.handleDistrictChange(val);
+            if (onChange) {
+              onChange({ state: loc.selectedState, district: val, village: '' });
+            }
+          }}
           disabled={disabled || loc.loading || !loc.selectedState}
           className="gov-input"
           required={required}
@@ -81,7 +81,13 @@ export const LocationSelector = ({
           <input
             type="text"
             value={loc.selectedVillage}
-            onChange={(e) => loc.handleVillageChange(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              loc.handleVillageChange(val);
+              if (onChange) {
+                onChange({ state: loc.selectedState, district: loc.selectedDistrict, village: val });
+              }
+            }}
             disabled={disabled}
             className="gov-input"
             required={required}
