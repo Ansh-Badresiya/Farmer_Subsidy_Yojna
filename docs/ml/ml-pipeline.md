@@ -1,87 +1,79 @@
 # Machine Learning Pipeline
 
 ## Purpose
-This document maps the implementation of the ML sub-system, demonstrating how offline datasets are trained into serialized artifacts, and how the FastAPI backend orchestrates those artifacts in-process during an active client request.
 
-## Diagram
+Answers: **How are ML models trained, stored, and used at inference time?**
+
+The ML system has two clearly separate phases: an **offline training** phase (run manually via notebooks) and an **online inference** phase (executed in-process inside FastAPI on every recommendation request).
+
+## Offline Training Pipeline
+
+```mermaid
+flowchart LR
+    DS[("crop_train.csv")]
+    Pre["Clean & Encode<br/>(OrdinalEncoder)"]
+    XGB_T["Train XGBoost<br/>(Crop Category)"]
+    RF_T["Train Random Forest<br/>(Yield Regression)"]
+    Out["Serialize<br/>(.pkl files)"]
+
+    DS --> Pre
+    Pre --> XGB_T
+    Pre --> RF_T
+    XGB_T --> Out
+    RF_T --> Out
+```
+
+Artifacts saved to `ml-models-v2/`:
+- `crop_category_xgboost.pkl`
+- `yield_random_forest.pkl`
+- `ordinal_encoder.pkl` / `label_encoder.pkl` / `yield_ordinal_encoder.pkl`
+- `crop_train.csv` (copy for Stage 2 lookup)
+
+---
+
+## Online Inference Pipeline
+
+Triggered by `POST /api/v1/farmer/recommend`. All three stages execute in the same FastAPI process.
 
 ```mermaid
 flowchart TB
-    %% Offline Training Pipeline
-    subgraph Offline_Training ["Offline Training Pipeline (Notebooks)"]
-        direction LR
-        Dataset[("crop_train.csv<br/>(Historical Data)")]
-        Preprocess["Cleaning &<br/>Encoding"]
-        
-        Train_XGB["Train XGBoost<br/>(Crop Category)"]
-        Train_RF["Train Random Forest<br/>(Yield Regression)"]
-        
-        Serialize["Pickle Artifacts"]
-        
-        Dataset --> Preprocess
-        Preprocess --> Train_XGB
-        Preprocess --> Train_RF
-        Train_XGB --> Serialize
-        Train_RF --> Serialize
+    Req["POST /recommend<br/>(state, district, season, year)"]
+
+    subgraph S1 ["Stage 1 — XGBoost"]
+        S1_A["Encode features<br/>(OrdinalEncoder)"]
+        S1_B["predict_proba()<br/>Top-K Categories"]
+        S1_A --> S1_B
     end
 
-    %% Storage
-    subgraph Artifacts ["ml-models-v2/"]
-        direction TB
-        XGB_Model["crop_category_xgboost.pkl"]
-        Encoders["ordinal_encoder.pkl<br/>label_encoder.pkl"]
-        RF_Model["yield_random_forest.pkl"]
-        History["crop_train.csv<br/>(Lookup copy)"]
-    end
-    Serialize -.->|"Save to Disk"| Artifacts
-
-    %% Online Inference Pipeline
-    subgraph Online_Inference ["Online Inference Pipeline (ml_service.py)"]
-        direction TB
-        Req["HTTP POST<br/>/recommend"]
-        
-        S1["Stage 1:<br/>Predict Top-3<br/>Categories (XGB)"]
-        S2["Stage 2:<br/>Lookup Top-3 Crops<br/>per Category (CSV)"]
-        S3["Stage 3:<br/>Predict Yield<br/>(RF)"]
-        
-        Res["Return JSON<br/>Recommendation"]
-        
-        Req --> S1
-        S1 --> S2
-        S2 --> S3
-        S3 --> Res
+    subgraph S2 ["Stage 2 — Historical Lookup"]
+        S2_A["Filter crop_train.csv<br/>by district + category"]
+        S2_B["Rank by frequency<br/>Top-K Crops"]
+        S2_A --> S2_B
     end
 
-    %% Interactions
-    XGB_Model -.->|"Lazy Load"| S1
-    Encoders -.->|"Lazy Load"| S1
-    History -.->|"Pandas Filter"| S2
-    RF_Model -.->|"Lazy Load"| S3
+    subgraph S3 ["Stage 3 — Random Forest"]
+        S3_A["Encode features"]
+        S3_B["predict() -> log yield<br/>-> expm1 -> kg/ha"]
+        S3_A --> S3_B
+    end
+
+    Res["Return JSON<br/>{categories, top_crops, yields}"]
+
+    Req --> S1
+    S1 --> S2
+    S2 --> S3
+    S3 --> Res
 ```
 
-## Pipeline Components
+## How to Read This Diagram
 
-### 1. Offline Training Pipeline
-*   Executed locally (or in separate environments) using Jupyter Notebooks.
-*   Transforms raw agricultural datasets into predictive models.
-*   **Outputs**: Generates `.pkl` files (Pickle serialization) containing the trained XGBoost Classifier, Random Forest Regressor, and necessary data encoders.
-
-### 2. Artifact Storage
-*   Located locally in the repository (e.g., `ml-models-v2/` or cached via `ModelDownloader`).
-*   Holds the models and a stripped-down version of the dataset (`crop_train.csv`) used for frequency lookups.
-
-### 3. Online Inference Pipeline (`ml_service.py`)
-Executes synchronously within the FastAPI runtime to provide recommendations without relying on an external ML microservice.
-*   **Lazy Loading**: Utilizes a Singleton `_ArtifactStore` to load `.pkl` files into RAM only when the first recommendation is requested.
-*   **Stage 1**: The XGBoost model predicts the top 3 crop *categories* (e.g., Cereals, Pulses) based on Location, Season, and Year.
-*   **Stage 2**: A Pandas filter on `crop_train.csv` finds the top 3 specific *crops* (e.g., Wheat, Rice) historically grown for those categories in the specified district.
-*   **Stage 3**: The Random Forest model predicts the yield (kg/ha) for the resulting crops.
-
-## Key Design Decisions
-*   **In-Process ML Orchestration**: Combines 3 distinct models/lookups into a single FastAPI endpoint to prevent the frontend from managing complex request chains.
-*   **Singleton Artifact Store**: Prevents memory bloat and slow boot times by ensuring heavy ML models are loaded exactly once across all async API workers in FastAPI.
+- **Offline pipeline** (top) runs once to produce saved model files.
+- **Online pipeline** (bottom) runs on every recommendation request inside FastAPI.
+- Artifact loading is lazy — the `_ArtifactStore` singleton loads `.pkl` files into RAM on the first request and reuses them for all subsequent requests.
+- Stage 2 is not a model — it is a Pandas frequency count on the historical CSV.
 
 ## Source Evidence
-*   `backend/app/services/ml_service.py` (Orchestration and Lazy Loading)
-*   `backend/app/api/v1/endpoints/recommend.py` (Endpoint routing)
-*   `ml-models-v2/` (Existence of offline parameters and configurations)
+
+- `backend/app/services/ml_service.py` — `_ArtifactStore`, all three stages
+- `backend/app/api/v1/endpoints/recommend.py` — endpoint orchestration
+- `ml-models-v2/` — artifact directory

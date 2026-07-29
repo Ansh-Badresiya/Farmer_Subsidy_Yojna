@@ -1,65 +1,57 @@
 # Crop Recommendation Flow
 
 ## Purpose
-This sequence diagram illustrates the 3-stage Machine Learning inference orchestrator executed when a farmer requests a smart crop recommendation. It highlights the in-process nature of the inference.
+
+Answers: **What happens step-by-step when a farmer requests a crop recommendation?**
+
+The entire 3-stage ML pipeline executes inside a single FastAPI request. There is no external ML service.
 
 ## Diagram
 
 ```mermaid
 sequenceDiagram
     actor Farmer
-    participant React as Frontend (React)
-    participant Router as FastAPI (/recommend)
-    participant ML_Service as MLService
-    participant Store as _ArtifactStore (RAM)
-    participant Models as Local Disk (.pkl)
+    participant FE as Frontend
+    participant API as FastAPI /recommend
+    participant ML as MLService
+    participant Store as ArtifactStore
 
-    Farmer->>React: Selects State, District, Season
-    React->>Router: POST /api/v1/farmer/recommend
-    
-    Router->>ML_Service: unified_recommend(state, district, season, year)
-    
-    %% Stage 1
-    Note over ML_Service, Models: Stage 1: XGBoost (Crop Categories)
-    ML_Service->>Store: load_stage1()
-    Store->>Models: Read .pkl (if not cached)
-    Models-->>Store: XGBoost & Encoders
-    ML_Service->>ML_Service: predict_proba(X) -> Top K Categories
-    
-    %% Stage 2
-    Note over ML_Service, Models: Stage 2: Historical Lookup
-    ML_Service->>Store: load_history()
-    Store->>Models: Read crop_train.csv (if not cached)
-    Models-->>Store: Pandas DataFrame
-    ML_Service->>ML_Service: Filter DataFrame by District & Category -> Top K Crops
-    
-    %% Stage 3
-    Note over ML_Service, Models: Stage 3: Random Forest (Yield)
-    ML_Service->>Store: load_stage3()
-    Store->>Models: Read yield .pkl (if not cached)
-    Models-->>Store: Random Forest & Encoders
-    
-    loop For each Top Crop
-        ML_Service->>ML_Service: predict(X) -> log(Yield) -> expm1 -> kg/ha
+    Farmer->>FE: Select state, district, season, year
+    FE->>API: POST /api/v1/farmer/recommend
+
+    Note over API, Store: Stage 1 — Crop Category Prediction (XGBoost)
+    API->>ML: predict_crop_categories(state, district, season, year)
+    ML->>Store: load_stage1() — lazy-load XGBoost + encoders
+    ML->>ML: encode features, predict_proba()
+    ML-->>API: top-K categories with probabilities
+
+    Note over API, Store: Stage 2 — Historical Crop Lookup
+    loop for each category
+        API->>ML: get_top_crops_for_category(category)
+        ML->>Store: load_history() — lazy-load crop_train.csv
+        ML->>ML: Pandas filter by district + category
+        ML-->>API: top-K crops with frequency scores
     end
-    
-    ML_Service-->>Router: Assembled JSON payload (Categories + Yields)
-    Router-->>React: 200 OK (Recommendation Data)
-    React-->>Farmer: Displays Dashboard Recommendations
+
+    Note over API, Store: Stage 3 — Yield Prediction (Random Forest)
+    loop for each crop
+        API->>ML: predict_yield(crop, category)
+        ML->>Store: load_stage3() — lazy-load RF + encoders
+        ML->>ML: encode features, predict() -> expm1 -> kg/ha
+        ML-->>API: predicted yield
+    end
+
+    API-->>FE: 200 OK — {categories, top_crops, yields}
+    FE-->>Farmer: Display recommendations dashboard
 ```
 
-## Flow Description
-1.  **Request Initiation**: The frontend submits a recommendation request with location and season data.
-2.  **Artifact Loading (Lazy)**: The `MLService` delegates to `_ArtifactStore` which checks if the models are loaded in memory. If not, it deserializes them from disk (`.pkl` and `.csv`).
-3.  **Stage 1 (XGBoost)**: Predicts the most viable broad crop categories.
-4.  **Stage 2 (CSV Lookup)**: Filters a historical dataset in Pandas to find the specific crops historically grown in that district under those categories.
-5.  **Stage 3 (Random Forest)**: Predicts the exact yield (kg/ha) for those specific crops.
-6.  **Response**: The backend aggregates the results into a globally sorted array and returns it to the frontend in a single network round-trip.
+## How to Read This Diagram
 
-## Key Design Decisions
-*   **Unified Endpoint**: Instead of the frontend chaining three separate API calls, the backend orchestrates the workflow, reducing latency and frontend complexity.
-*   **Lazy Loading via Singleton**: The `_ArtifactStore` ensures the heavy ML models are only loaded into RAM when explicitly requested, speeding up server boot time.
+- `ArtifactStore` is a singleton that loads `.pkl` files **once** per process. Subsequent calls use in-memory objects.
+- Stage 2 is **not a model** — it is a Pandas frequency count on a CSV file.
+- Stages 1, 2, and 3 are orchestrated in a single `POST /recommend` call — the frontend receives everything in one response.
 
 ## Source Evidence
-*   `backend/app/api/v1/endpoints/recommend.py`
-*   `backend/app/services/ml_service.py`
+
+- `backend/app/api/v1/endpoints/recommend.py` — orchestration logic
+- `backend/app/services/ml_service.py` — `_ArtifactStore`, all three stage methods

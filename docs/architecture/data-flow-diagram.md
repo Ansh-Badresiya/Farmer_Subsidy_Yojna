@@ -1,60 +1,60 @@
-# Data Flow Diagram (DFD)
+# Data Flow Diagram
 
 ## Purpose
-This Level-1 Data Flow Diagram maps how the core business entities (Profiles, Applications, Recommendations) move between the external actors, the application processes, and the database storage in FarmIntel.
+
+Answers: **How does data move through FarmIntel — where does it come from, what transforms it, and where does it end up?**
+
+This Level-1 DFD focuses on the four core processes and the data that flows between actors and data stores.
 
 ## Diagram
 
 ```mermaid
-flowchart LR
-    %% External Entities (Actors)
-    Farmer["Farmer"]
-    Officer["Officer"]
+flowchart TB
+    Farmer(["Farmer"])
+    Officer(["Officer"])
 
-    %% Processes
-    P1(("1.0<br/>Profile<br/>Management"))
-    P2(("2.0<br/>ML Crop<br/>Recommendation"))
-    P3(("3.0<br/>Subsidy<br/>Application"))
-    P4(("4.0<br/>Application<br/>Review"))
+    subgraph Processes ["Core Processes (FastAPI Backend)"]
+        P1["1. Profile Management"]
+        P2["2. Crop Recommendation"]
+        P3["3. Subsidy Application"]
+        P4["4. Application Review"]
+    end
 
-    %% Data Stores
-    D1[("D1: Users & Farms")]
-    D2[("D2: ML Models &<br/>Historical Data")]
-    D3[("D3: Subsidy Schemes")]
-    D4[("D4: Applications")]
+    subgraph Stores ["Data Stores"]
+        D1[("D1: Users & Farms<br/>PostgreSQL")]
+        D2[("D2: ML Artifacts<br/>pkl + crop_train.csv")]
+        D3[("D3: Subsidy Schemes<br/>PostgreSQL")]
+        D4[("D4: Applications<br/>PostgreSQL")]
+    end
 
-    %% Data Flows (Farmer -> Processes)
-    Farmer -->|"Farm & Soil Data"| P1
-    Farmer -->|"Location & Season"| P2
-    Farmer -->|"Application Details"| P3
+    Farmer -->|"profile & farm data"| P1
+    Farmer -->|"state, district, season"| P2
+    Farmer -->|"selected scheme"| P3
 
-    %% Data Flows (Processes <-> Stores)
-    P1 <-->|"Read/Write Profile"| D1
-    
-    P2 <-->|"Fetch Location Context"| D1
-    D2 -->|"Model Inference"| P2
-    
-    P3 -->|"Read Eligibility"| D3
-    P3 -->|"Store Application"| D4
-    P3 <-->|"Read Farm Info"| D1
+    P1 -->|"read / write"| D1
+    P2 -->|"read farmer location"| D1
+    P2 -->|"load models & history"| D2
+    P2 -->|"crop ranks + yield"| Farmer
+    P3 -->|"read scheme rules"| D3
+    P3 -->|"read farm info"| D1
+    P3 -->|"store application"| D4
+    P3 -->|"submission result"| Farmer
 
-    %% Data Flows (Officer -> Processes)
-    D4 -->|"Pending Applications"| P4
-    P4 -->|"Status Updates"| D4
-    P4 <--|"Review Decisions"| Officer
-
-    %% Data Flows (Process -> Farmer)
-    P2 -->|"Yield & Crop Ranks"| Farmer
-    P3 -->|"Submission Status"| Farmer
+    D4 -->|"pending applications"| P4
+    Officer -->|"review decision"| P4
+    P4 -->|"update status"| D4
 ```
 
-## Flow Description
-1.  **Profile Management (1.0)**: The Farmer inputs their demographic and farm data. This is stored in `D1` (User/Farmer/Farm models).
-2.  **ML Crop Recommendation (2.0)**: The Farmer requests a recommendation. The process reads the farmer's location from `D1`, loads local models/history from `D2`, and returns the processed Yield/Crop recommendations back to the Farmer.
-3.  **Subsidy Application (3.0)**: The Farmer applies for a specific scheme. The process verifies the scheme exists in `D3`, correlates the farmer's data from `D1`, and persists the application state in `D4`.
-4.  **Application Review (4.0)**: The Officer queries `D4` for pending applications, evaluates them, and writes the decision (Approved/Rejected) back to `D4`.
+## How to Read This Diagram
+
+- **Rounded rectangles** (actors) are external entities — they initiate or receive data.
+- **Flat rectangles** (processes) are backend operations that transform data.
+- **Cylinders** (stores) are persistent data stores — either PostgreSQL tables or local ML files.
+- Arrows show the direction of data movement and are labelled with the data payload.
 
 ## Source Evidence
-*   `backend/app/services/farmer_service.py` (Profile and Application flows)
-*   `backend/app/services/ml_service.py` (Model Inference data flow)
-*   `backend/app/api/v1/endpoints/officer.py` (Review flow)
+
+- `backend/app/services/farmer_service.py` — profile and application flows
+- `backend/app/services/ml_service.py` — ML inference data flow
+- `backend/app/services/eligibility_engine.py` — rule evaluation
+- `backend/app/api/v1/endpoints/officer.py` — review flow

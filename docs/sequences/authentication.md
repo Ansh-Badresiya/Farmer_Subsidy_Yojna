@@ -1,60 +1,56 @@
 # Authentication Flow
 
 ## Purpose
-This sequence diagram details the implemented JSON Web Token (JWT) based authentication lifecycle, from the initial login request to accessing a protected resource.
+
+Answers: **How does a user log in and how does every subsequent request prove identity?**
+
+FarmIntel uses stateless JWT Bearer authentication. No sessions are stored in the database.
 
 ## Diagram
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as React SPA
-    participant API as FastAPI (/auth/login)
-    participant Auth as Auth module
-    participant DB as PostgreSQL (Users Table)
+    participant FE as Frontend
+    participant API as FastAPI /auth
+    participant DB as PostgreSQL
 
-    User->>Frontend: Enters email & password
-    Frontend->>API: POST /api/v1/auth/login {email, password}
-    
-    API->>Auth: Validate Credentials
-    Auth->>DB: Query User by Email
-    DB-->>Auth: Returns User Record & Password Hash
-    
-    Auth->>Auth: bcrypt.verify(password, hash)
-    
-    alt Invalid Credentials
-        Auth-->>API: raise HTTPException (400)
-        API-->>Frontend: 400 Bad Request
-        Frontend-->>User: Show Error Message
-    else Valid Credentials
-        Auth->>Auth: create_access_token(sub: user_id)
-        Auth-->>API: Returns token string
-        API-->>Frontend: 200 OK {access_token, token_type: "bearer"}
+    Note over User, DB: Login
+
+    User->>FE: Submit email + password
+    FE->>API: POST /api/v1/auth/login
+    API->>DB: SELECT user WHERE email = ?
+    DB-->>API: User row + password_hash
+
+    alt Invalid credentials
+        API-->>FE: 400 Bad Request
+        FE-->>User: Show error
+    else Valid credentials
+        API->>API: bcrypt.verify(password, hash)
+        API->>API: create_access_token(sub=user_id)
+        API-->>FE: 200 OK — access_token (JWT)
+        FE->>FE: Store token in memory
     end
-    
-    %% Protected Route Access
-    Note over User, DB: Accessing Protected Route
-    
-    Frontend->>API: GET /api/v1/farmer/me (Header: Authorization: Bearer <token>)
-    API->>Auth: Depends(get_current_user)
-    Auth->>Auth: Decode & Validate JWT signature/expiration
-    Auth->>DB: Fetch User by ID from token sub
-    DB-->>Auth: User Record
-    Auth-->>API: User Object
-    API-->>Frontend: 200 OK {user data}
+
+    Note over User, DB: Subsequent Protected Request
+
+    FE->>API: GET /api/v1/farmer/me — Authorization: Bearer token
+    API->>API: Depends(get_current_user)
+    API->>API: Decode JWT, verify signature & expiry
+    API->>DB: SELECT user WHERE id = token.sub
+    DB-->>API: User record
+    API-->>FE: 200 OK — user data
 ```
 
-## Flow Description
-1.  **Credential Submission**: The user enters their credentials in the frontend login form.
-2.  **Validation**: The FastAPI route delegates to the Auth module which fetches the user record via SQLAlchemy.
-3.  **Password Check**: `bcrypt` verifies the plaintext password against the stored database hash.
-4.  **JWT Creation**: If valid, a JWT is signed using the application's `SECRET_KEY` and returned as a Bearer token.
-5.  **Protected Endpoints**: For subsequent requests, the frontend sends the token in the `Authorization` header. The `get_current_user` dependency intercepts the request, validates the token signature, and injects the authenticated `User` object into the endpoint logic.
+## How to Read This Diagram
 
-## Key Design Decisions
-*   **Stateless Authentication**: The backend does not maintain sessions in the database or Redis, relying entirely on the cryptographic integrity of the JWT.
-*   **OAuth2 Password Bearer**: The FastAPI implementation conforms to the standard OAuth2 specification, making it easily testable via Swagger UI.
+- The **Login** section (top half) shows how a JWT is issued.
+- The **Protected Request** section (bottom half) shows how the same token is verified on every subsequent call using FastAPI's `Depends(get_current_user)`.
+- There are **no refresh tokens** — the token expires after `ACCESS_TOKEN_EXPIRE_MINUTES` (default 30 min, configurable via env).
 
 ## Source Evidence
-*   `backend/app/api/v1/endpoints/auth.py`
-*   `backend/app/core/security.py` (assumed location of `create_access_token` and hashing logic based on imports)
+
+- `backend/app/api/v1/endpoints/auth.py` — login, register, change-password routes
+- `backend/app/core/security.py` — `create_access_token`, `hash_password`, `verify_password`
+- `backend/app/api/dependencies.py` — `get_current_user`, `require_role`
+- `.env.example` — `SECRET_KEY`, `ALGORITHM=HS256`, `ACCESS_TOKEN_EXPIRE_MINUTES`

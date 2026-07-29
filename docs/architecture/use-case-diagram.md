@@ -1,65 +1,71 @@
 # Use Case Diagram
 
 ## Purpose
-This diagram defines the primary actors in the FarmIntel system and maps out the concrete, implemented capabilities they have within the platform.
+
+Answers: **Who can do what in FarmIntel?**
+
+Three roles exist — Farmer, Officer, and Admin — each with a distinct set of implemented capabilities.
 
 ## Diagram
 
 ```mermaid
-flowchart LR
-    %% Actors
-    Farmer(("Farmer"))
-    Officer(("Officer"))
-    Admin(("Admin"))
-
-    %% Use Cases
-    subgraph FarmIntel Platform
-        direction TB
-        
-        %% Farmer Cases
+flowchart TB
+    subgraph AUTH ["Authentication  (all roles)"]
         UC_Register["Register Account"]
-        UC_Login["Login / Auth"]
-        UC_Profile["Manage Farm Profile"]
-        UC_Apply["Apply for Subsidy"]
-        UC_Track["Track Applications"]
-        UC_Recommend["Get Smart Crop<br/>Recommendations"]
-        
-        %% Officer Cases
-        UC_Review["Review Applications"]
-        UC_Approve["Approve/Reject<br/>Applications"]
-        
-        %% Admin Cases
-        UC_Users["Manage Users/Roles"]
-        UC_Schemes["Manage Subsidy<br/>Schemes"]
-        UC_Rules["Manage Eligibility<br/>Rules"]
+        UC_Login["Login"]
+        UC_Password["Change Password"]
     end
 
-    %% Farmer Connections
-    Farmer --> UC_Register
-    Farmer --> UC_Login
-    Farmer --> UC_Profile
-    Farmer --> UC_Apply
-    Farmer --> UC_Track
-    Farmer --> UC_Recommend
+    subgraph FARMER ["Farmer Operations"]
+        UC_Profile["Manage Profile & Farm"]
+        UC_Subsidies["Browse Available Subsidies"]
+        UC_Apply["Apply for a Subsidy"]
+        UC_Track["Track My Applications"]
+        UC_Recommend["Get Crop Recommendations"]
+    end
 
-    %% Officer Connections
-    Officer --> UC_Login
-    Officer --> UC_Review
-    Officer --> UC_Approve
+    subgraph OFFICER ["Officer Operations"]
+        UC_Queue["View Application Queue"]
+        UC_Review["Review Application Detail"]
+        UC_Decide["Approve / Reject / Request Info"]
+    end
 
-    %% Admin Connections
-    Admin --> UC_Login
-    Admin --> UC_Users
-    Admin --> UC_Schemes
-    Admin --> UC_Rules
+    subgraph ADMIN ["Administration"]
+        UC_Users["Manage Users & Roles"]
+        UC_Schemes["Manage Subsidy Schemes"]
+        UC_Rules["Manage Eligibility Rules"]
+    end
+
+    Farmer(["Farmer"])
+    Officer(["Officer"])
+    Admin(["Admin"])
+
+    Farmer --- AUTH
+    Farmer --- FARMER
+
+    Officer --- AUTH
+    Officer --- OFFICER
+
+    Admin --- AUTH
+    Admin --- ADMIN
+    Admin --- OFFICER
 ```
 
-## Actors / Participants
-*   **Farmer**: The primary end-user of the platform. They can register themselves and interact with their own data (farms, crops, applications).
-*   **Officer**: A staff member responsible for reviewing the queue of subsidy applications submitted by farmers and marking them as approved or rejected.
-*   **Admin**: An administrative super-user who handles system-wide configurations, such as creating new subsidy schemes, defining eligibility rules, and managing user roles.
+## How to Read This Diagram
+
+Each role (Farmer, Officer, Admin) is connected to the functional groups they can access. All roles share the **Authentication** group. Admin can also access **Officer Operations** because the `PrivateRoute` allows both `officer` and `admin` roles on officer pages.
+
+## Actors
+
+| Actor | Role in System |
+|---|---|
+| **Farmer** | Primary end-user — manages their farm data, applies for government subsidies, and receives AI-powered crop recommendations. |
+| **Officer** | Reviews the queue of pending subsidy applications and records approval/rejection decisions. |
+| **Admin** | Configures the platform — creates subsidy schemes, defines eligibility rules, and manages user accounts. |
 
 ## Source Evidence
-*   `frontend/src/App.jsx` (Frontend route configurations and Role-based Route Protection)
-*   `backend/app/models/user.py` (`UserRole` Enum: `farmer`, `officer`, `admin`)
-*   `backend/app/api/v1/endpoints/admin.py`, `officer.py`, `farmer.py`
+
+- `frontend/src/App.jsx` — `PrivateRoute` with `allowedRoles` for all routes
+- `backend/app/models/user.py` — `UserRole` enum: `farmer`, `officer`, `admin`
+- `backend/app/api/v1/endpoints/admin.py`, `officer.py`, `farmer.py`
+- `frontend/src/pages/` — confirmed page modules per role

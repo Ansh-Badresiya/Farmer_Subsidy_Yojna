@@ -1,86 +1,80 @@
 # Component Diagram
 
 ## Purpose
-This diagram drills down into the internal logical structure of the FarmIntel Monolith, illustrating how the frontend modules interact with backend API routes, and how those routes delegate to business services and the ORM layer.
+
+Answers: **What are the internal logical components of the FarmIntel backend and how are they layered?**
+
+This diagram shows the internal structure of the FastAPI application: how frontend modules call API routes, how routes delegate to services, and how services use the ORM layer.
 
 ## Diagram
 
 ```mermaid
 flowchart TB
-    %% Frontend Modules
-    subgraph Frontend ["Frontend (React SPA)"]
-        direction TB
-        Auth_UI["Auth Module<br/>(Login/Register)"]
-        Farmer_UI["Farmer Dashboard<br/>(Profile, Subsidies)"]
-        Officer_UI["Officer Dashboard<br/>(Queue Review)"]
-        Admin_UI["Admin Dashboard<br/>(Users, Schemes)"]
-        Rec_UI["Smart Crop<br/>Recommendation"]
+    subgraph FE ["Frontend (React SPA)"]
+        direction LR
+        FE_Auth["Auth<br/>(Login / Register)"]
+        FE_Farmer["Farmer<br/>Dashboard"]
+        FE_Rec["Crop<br/>Recommendation"]
+        FE_Officer["Officer<br/>Dashboard"]
+        FE_Admin["Admin<br/>Dashboard"]
     end
 
-    %% Backend Router Layer
-    subgraph API_Layer ["API Router Layer (FastAPI)"]
-        direction TB
-        Auth_Route["/api/v1/auth"]
-        Farmer_Route["/api/v1/farmer"]
-        Officer_Route["/api/v1/officer"]
-        Admin_Route["/api/v1/admin"]
+    subgraph Routes ["API Routes  /api/v1  (FastAPI Endpoints)"]
+        direction LR
+        R_Auth["/auth"]
+        R_Farmer["/farmer"]
+        R_Officer["/officer"]
+        R_Admin["/admin"]
     end
 
-    %% Backend Service Layer
-    subgraph Service_Layer ["Business Services (app.services)"]
-        direction TB
-        Auth_Service["Auth Service"]
-        Farmer_Service["Farmer Service"]
-        Application_Service["Application Service"]
-        Admin_Service["Admin Service"]
-        ML_Service["ML Service"]
+    subgraph Services ["Business Services  (app/services/)"]
+        direction LR
+        S_Auth["Auth Service"]
+        S_Farmer["Farmer Service"]
+        S_App["Application Service"]
+        S_Admin["Admin Service"]
+        S_ML["ML Service"]
     end
 
-    %% ORM Layer
-    subgraph Data_Layer ["Data Access"]
-        ORM["SQLAlchemy ORM Models<br/>(User, Scheme, Application)"]
+    subgraph Data ["Data Access  (SQLAlchemy ORM)"]
+        ORM["ORM Models"]
+        DB[("PostgreSQL")]
     end
 
-    %% Connect Frontend to Routers
-    Auth_UI -->|"POST"| Auth_Route
-    Farmer_UI -->|"GET/POST"| Farmer_Route
-    Rec_UI -->|"POST"| Farmer_Route
-    Officer_UI -->|"GET/POST"| Officer_Route
-    Admin_UI -->|"GET/POST"| Admin_Route
+    FE_Auth -->|"POST"| R_Auth
+    FE_Farmer -->|"GET/POST"| R_Farmer
+    FE_Rec -->|"POST"| R_Farmer
+    FE_Officer -->|"GET/POST"| R_Officer
+    FE_Admin -->|"GET/POST"| R_Admin
 
-    %% Connect Routers to Services
-    Auth_Route --> Auth_Service
-    Farmer_Route --> Farmer_Service
-    Farmer_Route --> Application_Service
-    Farmer_Route --> ML_Service
-    Officer_Route --> Application_Service
-    Admin_Route --> Admin_Service
+    R_Auth --> S_Auth
+    R_Farmer --> S_Farmer
+    R_Farmer --> S_App
+    R_Farmer --> S_ML
+    R_Officer --> S_App
+    R_Admin --> S_Admin
 
-    %% Connect Services to ORM
-    Auth_Service --> ORM
-    Farmer_Service --> ORM
-    Application_Service --> ORM
-    Admin_Service --> ORM
+    S_Auth --> ORM
+    S_Farmer --> ORM
+    S_App --> ORM
+    S_Admin --> ORM
+    ORM --> DB
 ```
 
-## Components / Participants
-*   **Frontend Modules**: Logical groupings of React components corresponding to user roles (Farmer, Officer, Admin) and features (Auth, Recommendations).
-*   **API Router Layer**: FastAPI routers (e.g., `app/api/v1/endpoints/farmer.py`) responsible for receiving HTTP requests, validating Pydantic schemas, and enforcing Role-Based Access Control (RBAC).
-*   **Business Services**: Python classes (e.g., `FarmerService`, `MLService`) in `app/services/` that encapsulate core business logic independently of HTTP concerns.
-*   **Data Access Layer**: SQLAlchemy Models (e.g., `User`, `SubsidyApplication`) that map directly to PostgreSQL tables.
+## How to Read This Diagram
 
-## Flow
-1.  A specific frontend module (e.g., `Admin_UI`) makes a request to its corresponding backend router (`/api/v1/admin`).
-2.  The router validates the JWT and permissions, then delegates to the appropriate service (`Admin_Service`).
-3.  The service performs the business logic (e.g., creating a new Subsidy Scheme) and utilizes the `SQLAlchemy ORM` to persist changes.
+The diagram has four horizontal layers flowing top-to-bottom:
 
-## Key Design Decisions
-*   **Separation of Concerns**: The FastAPI application is strictly divided into Routers (HTTP logic) and Services (Business logic). This allows services to be easily tested or reused.
-*   **No Explicit Repository Pattern Layer**: The application uses SQLAlchemy ORM directly within the Service layer, avoiding the overhead of an explicit Controller -> Service -> Repository boilerplate, which fits well with SQLAlchemy's `Session` mechanics.
+1. **Frontend** — role-scoped React modules make HTTP calls.
+2. **API Routes** — FastAPI routers receive requests, validate JWT, check roles, and delegate.
+3. **Business Services** — Python classes that encapsulate all business logic (eligibility checks, notifications, ML orchestration).
+4. **Data Access** — SQLAlchemy ORM translates Python objects to SQL; all state lives in PostgreSQL.
+
+Note that `S_ML` (ML Service) does **not** touch the ORM — it loads `.pkl` model files from disk directly.
 
 ## Source Evidence
-*   `frontend/src/App.jsx`
-*   `backend/app/api/v1/api.py`
-*   `backend/app/api/v1/endpoints/*.py`
-*   `backend/app/services/*.py`
-*   `backend/app/models/*.py`
+
+- `backend/app/api/v1/api.py` — router registration
+- `backend/app/api/v1/endpoints/` — all endpoint files
+- `backend/app/services/` — all service classes
+- `frontend/src/App.jsx` — frontend routing
