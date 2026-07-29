@@ -10,11 +10,11 @@ flowchart TB
     %% Offline Training Pipeline
     subgraph Offline_Training ["Offline Training Pipeline (Notebooks)"]
         direction LR
-        Dataset[("crop_train.csv\n(Historical Data)")]
-        Preprocess["Cleaning &\nEncoding"]
+        Dataset[("crop_train.csv<br/>(Historical Data)")]
+        Preprocess["Cleaning &<br/>Encoding"]
         
-        Train_XGB["Train XGBoost\n(Crop Category)"]
-        Train_RF["Train Random Forest\n(Yield Regression)"]
+        Train_XGB["Train XGBoost<br/>(Crop Category)"]
+        Train_RF["Train Random Forest<br/>(Yield Regression)"]
         
         Serialize["Pickle Artifacts"]
         
@@ -29,22 +29,22 @@ flowchart TB
     subgraph Artifacts ["ml-models-v2/"]
         direction TB
         XGB_Model["crop_category_xgboost.pkl"]
-        Encoders["ordinal_encoder.pkl\nlabel_encoder.pkl"]
+        Encoders["ordinal_encoder.pkl<br/>label_encoder.pkl"]
         RF_Model["yield_random_forest.pkl"]
-        History["crop_train.csv\n(Lookup copy)"]
+        History["crop_train.csv<br/>(Lookup copy)"]
     end
-    Serialize -.->|Save to Disk| Artifacts
+    Serialize -.->|"Save to Disk"| Artifacts
 
     %% Online Inference Pipeline
     subgraph Online_Inference ["Online Inference Pipeline (ml_service.py)"]
         direction TB
-        Req["HTTP POST\n/recommend"]
+        Req["HTTP POST<br/>/recommend"]
         
-        S1["Stage 1:\nPredict Top-3\nCategories (XGB)"]
-        S2["Stage 2:\nLookup Top-3 Crops\nper Category (CSV)"]
-        S3["Stage 3:\nPredict Yield\n(RF)"]
+        S1["Stage 1:<br/>Predict Top-3<br/>Categories (XGB)"]
+        S2["Stage 2:<br/>Lookup Top-3 Crops<br/>per Category (CSV)"]
+        S3["Stage 3:<br/>Predict Yield<br/>(RF)"]
         
-        Res["Return JSON\nRecommendation"]
+        Res["Return JSON<br/>Recommendation"]
         
         Req --> S1
         S1 --> S2
@@ -53,18 +53,10 @@ flowchart TB
     end
 
     %% Interactions
-    XGB_Model -.->|Lazy Load| S1
-    Encoders -.->|Lazy Load| S1
-    History -.->|Pandas Filter| S2
-    RF_Model -.->|Lazy Load| S3
-    
-    classDef offline fill:#eceff1,stroke:#607d8b,stroke-width:2px,stroke-dasharray: 5 5;
-    classDef storage fill:#fff3e0,stroke:#f57c00,stroke-width:2px;
-    classDef online fill:#e8f5e9,stroke:#388e3c,stroke-width:2px;
-    
-    class Offline_Training offline;
-    class Artifacts storage;
-    class Online_Inference online;
+    XGB_Model -.->|"Lazy Load"| S1
+    Encoders -.->|"Lazy Load"| S1
+    History -.->|"Pandas Filter"| S2
+    RF_Model -.->|"Lazy Load"| S3
 ```
 
 ## Pipeline Components

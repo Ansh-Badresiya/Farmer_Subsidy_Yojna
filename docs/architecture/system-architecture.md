@@ -8,22 +8,22 @@ This diagram provides a high-level overview of the FarmIntel platform, showing t
 ```mermaid
 flowchart TB
     %% Actors
-    Farmer(("🧑‍🌾 Farmer"))
-    Admin(("👨‍💼 Admin/Officer"))
+    Farmer(("Farmer"))
+    Admin(("Admin/Officer"))
 
     %% Frontend App
     subgraph Frontend ["Frontend (React SPA)"]
-        UI["User Interface\n(Vite + TailwindCSS)"]
+        UI["User Interface<br/>(Vite + TailwindCSS)"]
     end
 
     %% Backend API
     subgraph Backend ["Backend (FastAPI Modular Monolith)"]
-        API_Router["REST API Router\n(/api/v1)"]
+        API_Router["REST API Router<br/>(/api/v1)"]
         
         subgraph Logic ["Business Services"]
             Auth["Auth Service"]
             Farmer_Admin["User/Core Services"]
-            ML_Service["ML Service\n(In-Process)"]
+            ML_Service["ML Service<br/>(In-Process)"]
         end
         
         ORM["SQLAlchemy ORM"]
@@ -31,9 +31,9 @@ flowchart TB
 
     %% ML Models
     subgraph ML_Layer ["Local ML Artifacts"]
-        XGB["XGBoost\n(Crop Categories)"]
-        History["Historical Dataset\n(Top Crops)"]
-        RF["Random Forest\n(Yield Prediction)"]
+        XGB["XGBoost<br/>(Crop Categories)"]
+        History["Historical Dataset<br/>(Top Crops)"]
+        RF["Random Forest<br/>(Yield Prediction)"]
     end
 
     %% Database
@@ -43,37 +43,24 @@ flowchart TB
     end
 
     %% Relationships
-    Farmer -->|HTTPS| UI
-    Admin -->|HTTPS| UI
+    Farmer -->|"HTTPS"| UI
+    Admin -->|"HTTPS"| UI
     
-    UI -->|REST / JSON\n(JWT Bearer)| API_Router
+    UI -->|"REST / JSON - JWT Bearer"| API_Router
     
     API_Router --> Auth
     API_Router --> Farmer_Admin
     API_Router --> ML_Service
     
-    ML_Service -.->|Loads/Executes| XGB
-    ML_Service -.->|Queries| History
-    ML_Service -.->|Loads/Executes| RF
+    ML_Service -.->|"Loads/Executes"| XGB
+    ML_Service -.->|"Queries"| History
+    ML_Service -.->|"Loads/Executes"| RF
     
     Auth --> ORM
     Farmer_Admin --> ORM
     
-    ORM -->|SQL| DB
-    pgAdmin -.->|Manages| DB
-    
-    %% Styling
-    classDef actor fill:#f9f9f9,stroke:#333,stroke-width:2px;
-    classDef frontend fill:#e1f5fe,stroke:#0288d1,stroke-width:2px;
-    classDef backend fill:#e8f5e9,stroke:#388e3c,stroke-width:2px;
-    classDef ml fill:#fff3e0,stroke:#f57c00,stroke-width:2px;
-    classDef db fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px;
-    
-    class Farmer,Admin actor;
-    class UI,Frontend frontend;
-    class API_Router,Auth,Farmer_Admin,ML_Service,ORM,Backend backend;
-    class XGB,RF,History,ML_Layer ml;
-    class DB,pgAdmin,Infrastructure db;
+    ORM -->|"SQL"| DB
+    pgAdmin -.->|"Manages"| DB
 ```
 
 ## Components / Participants

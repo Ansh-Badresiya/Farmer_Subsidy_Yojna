@@ -10,11 +10,11 @@ flowchart TB
     %% Frontend Modules
     subgraph Frontend ["Frontend (React SPA)"]
         direction TB
-        Auth_UI["Auth Module\n(Login/Register)"]
-        Farmer_UI["Farmer Dashboard\n(Profile, Subsidies)"]
-        Officer_UI["Officer Dashboard\n(Queue Review)"]
-        Admin_UI["Admin Dashboard\n(Users, Schemes)"]
-        Rec_UI["Smart Crop\nRecommendation"]
+        Auth_UI["Auth Module<br/>(Login/Register)"]
+        Farmer_UI["Farmer Dashboard<br/>(Profile, Subsidies)"]
+        Officer_UI["Officer Dashboard<br/>(Queue Review)"]
+        Admin_UI["Admin Dashboard<br/>(Users, Schemes)"]
+        Rec_UI["Smart Crop<br/>Recommendation"]
     end
 
     %% Backend Router Layer
@@ -38,15 +38,15 @@ flowchart TB
 
     %% ORM Layer
     subgraph Data_Layer ["Data Access"]
-        ORM["SQLAlchemy ORM Models\n(User, Scheme, Application)"]
+        ORM["SQLAlchemy ORM Models<br/>(User, Scheme, Application)"]
     end
 
     %% Connect Frontend to Routers
-    Auth_UI -->|POST| Auth_Route
-    Farmer_UI -->|GET/POST| Farmer_Route
-    Rec_UI -->|POST| Farmer_Route
-    Officer_UI -->|GET/POST| Officer_Route
-    Admin_UI -->|GET/POST| Admin_Route
+    Auth_UI -->|"POST"| Auth_Route
+    Farmer_UI -->|"GET/POST"| Farmer_Route
+    Rec_UI -->|"POST"| Farmer_Route
+    Officer_UI -->|"GET/POST"| Officer_Route
+    Admin_UI -->|"GET/POST"| Admin_Route
 
     %% Connect Routers to Services
     Auth_Route --> Auth_Service
@@ -61,16 +61,6 @@ flowchart TB
     Farmer_Service --> ORM
     Application_Service --> ORM
     Admin_Service --> ORM
-
-    classDef ui fill:#e1f5fe,stroke:#0288d1,stroke-width:1px;
-    classDef router fill:#fff3e0,stroke:#f57c00,stroke-width:1px;
-    classDef service fill:#e8f5e9,stroke:#388e3c,stroke-width:1px;
-    classDef data fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px;
-
-    class Auth_UI,Farmer_UI,Officer_UI,Admin_UI,Rec_UI ui;
-    class Auth_Route,Farmer_Route,Officer_Route,Admin_Route router;
-    class Auth_Service,Farmer_Service,Application_Service,Admin_Service,ML_Service service;
-    class ORM data;
 ```
 
 ## Components / Participants

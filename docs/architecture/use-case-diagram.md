@@ -8,9 +8,9 @@ This diagram defines the primary actors in the FarmIntel system and maps out the
 ```mermaid
 flowchart LR
     %% Actors
-    Farmer(("🧑‍🌾 Farmer"))
-    Officer(("👨‍💼 Officer"))
-    Admin(("👑 Admin"))
+    Farmer(("Farmer"))
+    Officer(("Officer"))
+    Admin(("Admin"))
 
     %% Use Cases
     subgraph FarmIntel Platform
@@ -22,16 +22,16 @@ flowchart LR
         UC_Profile["Manage Farm Profile"]
         UC_Apply["Apply for Subsidy"]
         UC_Track["Track Applications"]
-        UC_Recommend["Get Smart Crop\nRecommendations"]
+        UC_Recommend["Get Smart Crop<br/>Recommendations"]
         
         %% Officer Cases
         UC_Review["Review Applications"]
-        UC_Approve["Approve/Reject\nApplications"]
+        UC_Approve["Approve/Reject<br/>Applications"]
         
         %% Admin Cases
         UC_Users["Manage Users/Roles"]
-        UC_Schemes["Manage Subsidy\nSchemes"]
-        UC_Rules["Manage Eligibility\nRules"]
+        UC_Schemes["Manage Subsidy<br/>Schemes"]
+        UC_Rules["Manage Eligibility<br/>Rules"]
     end
 
     %% Farmer Connections

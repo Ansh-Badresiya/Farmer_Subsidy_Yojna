@@ -8,44 +8,44 @@ This Level-1 Data Flow Diagram maps how the core business entities (Profiles, Ap
 ```mermaid
 flowchart LR
     %% External Entities (Actors)
-    Farmer["🧑‍🌾 Farmer"]
-    Officer["👨‍💼 Officer"]
+    Farmer["Farmer"]
+    Officer["Officer"]
 
     %% Processes
-    P1(("1.0\nProfile\nManagement"))
-    P2(("2.0\nML Crop\nRecommendation"))
-    P3(("3.0\nSubsidy\nApplication"))
-    P4(("4.0\nApplication\nReview"))
+    P1(("1.0<br/>Profile<br/>Management"))
+    P2(("2.0<br/>ML Crop<br/>Recommendation"))
+    P3(("3.0<br/>Subsidy<br/>Application"))
+    P4(("4.0<br/>Application<br/>Review"))
 
     %% Data Stores
     D1[("D1: Users & Farms")]
-    D2[("D2: ML Models &\nHistorical Data")]
+    D2[("D2: ML Models &<br/>Historical Data")]
     D3[("D3: Subsidy Schemes")]
     D4[("D4: Applications")]
 
     %% Data Flows (Farmer -> Processes)
-    Farmer -->|Farm & Soil Data| P1
-    Farmer -->|Location & Season| P2
-    Farmer -->|Application Details| P3
+    Farmer -->|"Farm & Soil Data"| P1
+    Farmer -->|"Location & Season"| P2
+    Farmer -->|"Application Details"| P3
 
     %% Data Flows (Processes <-> Stores)
-    P1 <-->|Read/Write Profile| D1
+    P1 <-->|"Read/Write Profile"| D1
     
-    P2 <-->|Fetch Location Context| D1
-    D2 -->|Model Inference| P2
+    P2 <-->|"Fetch Location Context"| D1
+    D2 -->|"Model Inference"| P2
     
-    P3 -->|Read Eligibility| D3
-    P3 -->|Store Application| D4
-    P3 <-->|Read Farm Info| D1
+    P3 -->|"Read Eligibility"| D3
+    P3 -->|"Store Application"| D4
+    P3 <-->|"Read Farm Info"| D1
 
     %% Data Flows (Officer -> Processes)
-    D4 -->|Pending Applications| P4
-    P4 -->|Status Updates| D4
-    P4 <--|Review Decisions| Officer
+    D4 -->|"Pending Applications"| P4
+    P4 -->|"Status Updates"| D4
+    P4 <--|"Review Decisions"| Officer
 
     %% Data Flows (Process -> Farmer)
-    P2 -->|Yield & Crop Ranks| Farmer
-    P3 -->|Submission Status| Farmer
+    P2 -->|"Yield & Crop Ranks"| Farmer
+    P3 -->|"Submission Status"| Farmer
 ```
 
 ## Flow Description
